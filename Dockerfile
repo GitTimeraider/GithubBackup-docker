@@ -17,7 +17,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     zip \
     unzip \
     cron \
-    gosu \
     gcc \
     g++ \
     make \

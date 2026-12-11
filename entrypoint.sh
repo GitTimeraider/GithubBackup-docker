@@ -54,7 +54,14 @@ ls -ld /app/data /app/backups /app/logs 2>/dev/null || true
 
 # Switching users requires CAP_SETUID and CAP_SETGID. They are missing when the
 # container is started with --cap-drop=ALL (or cap_drop: [ALL]).
-if ! gosu appuser true 2>/dev/null; then
+# setpriv (util-linux, part of the base image) replaces gosu: no Go binary, so no
+# Go stdlib CVEs that only a rebuilt Debian package could fix.
+run_as_appuser() {
+    HOME=/home/appuser USER=appuser LOGNAME=appuser \
+        setpriv --reuid=appuser --regid=appuser --init-groups -- "$@"
+}
+
+if ! run_as_appuser true 2>/dev/null; then
     cat >&2 <<EOF
 ERROR: cannot switch to appuser (UID:$PUID GID:$PGID): the container lacks the
 SETUID/SETGID capabilities (probably started with --cap-drop=ALL).
@@ -70,4 +77,5 @@ EOF
 fi
 
 echo "Switching to appuser..."
-exec gosu appuser "$@"
+HOME=/home/appuser USER=appuser LOGNAME=appuser \
+    exec setpriv --reuid=appuser --regid=appuser --init-groups -- "$@"
