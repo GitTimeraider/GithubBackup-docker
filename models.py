@@ -12,6 +12,10 @@ RELEASE_MODES = {
     'all': None,
 }
 
+# Where a repository gets its GitHub token from: no token, the user's global
+# token from Settings, or a token stored on the repository itself
+TOKEN_MODES = ('none', 'global', 'custom')
+
 # Accent colors selectable in Appearance settings.
 # primary/primary_2/primary_dark drive the accent gradient and hover states,
 # rgb is primary as "r, g, b" for translucent shadows/highlights, and
@@ -40,6 +44,7 @@ class User(UserMixin, db.Model):
     is_admin = db.Column(db.Boolean, default=False)
     theme = db.Column(db.String(10), default='dark')  # 'dark' or 'light'
     accent_color = db.Column(db.String(20), default=DEFAULT_ACCENT)  # key of ACCENT_COLORS
+    github_token = db.Column(db.String(200))  # Global token, used by repositories with token_mode 'global'
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     repositories = db.relationship('Repository', backref='user', lazy=True, cascade='all, delete-orphan')
@@ -50,7 +55,8 @@ class Repository(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     name = db.Column(db.String(100), nullable=False)
     url = db.Column(db.String(200), nullable=False)
-    github_token = db.Column(db.String(200))  # For private repos
+    token_mode = db.Column(db.String(10), default='none')  # none, global, custom
+    github_token = db.Column(db.String(200))  # Only used when token_mode is 'custom'
     backup_format = db.Column(db.String(20), default='folder')  # folder, zip, tar.gz
     schedule_type = db.Column(db.String(20), default='daily')  # manual, hourly, daily, weekly, monthly, custom
     retention_count = db.Column(db.Integer, default=5)  # Number of backups to keep
@@ -65,6 +71,17 @@ class Repository(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     backup_jobs = db.relationship('BackupJob', backref='repository', lazy=True, cascade='all, delete-orphan')
+
+    @property
+    def effective_token(self):
+        """GitHub token to use for this repository, or '' for anonymous access"""
+        if self.token_mode == 'global':
+            token = self.user.github_token
+        elif self.token_mode == 'custom':
+            token = self.github_token
+        else:
+            token = ''
+        return (token or '').strip()
 
     @property
     def owner(self):

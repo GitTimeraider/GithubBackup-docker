@@ -36,20 +36,9 @@
                         </div>
                     </div>
                     
-                    <div class="mb-3">
-                        <label for="github_token" class="form-label">GitHub Token (Optional)</label>
-                        <input type="password" class="form-control" id="github_token" name="github_token"
-                               placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-                        <div class="form-text">
-                            <i class="fas fa-info-circle"></i>
-                            Provide a token to:
-                            <ul class="mb-0 mt-2">
-                                <li>Access private repositories (if you have access)</li>
-                                <li>Increase GitHub API rate limits</li>
-                                <li>Create a Personal Access Token in GitHub Settings</li>
-                            </ul>
-                        </div>
-                    </div>
+                    {% with token_mode='none', custom_token='', token_help="Used to look up the repositories and raise the GitHub API rate limit. Global is applied to all added repositories, Custom is only stored on private ones." %}
+                    {% include '_token_fields.html' %}
+                    {% endwith %}
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -110,7 +99,7 @@
                             <li>Skips forked repositories (optional - can be modified)</li>
                             <li>Applies the selected defaults to all repositories</li>
                             <li>You can customize each repository's settings individually after adding</li>
-                            <li>If a token is provided, it will be used for private repositories</li>
+                            <li>The global token is applied to all added repositories, a custom token only to private ones</li>
                         </ul>
                     </div>
                     
