@@ -21,16 +21,9 @@
                         </div>
                     </div>
                     
-                    <div class="mb-3">
-                        <label for="github_token" class="form-label">GitHub Token</label>
-                        <input type="password" class="form-control" id="github_token" name="github_token"
-                               value="{{ repository.github_token or '' }}"
-                               placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-                        <div class="form-text">
-                            <i class="fas fa-info-circle"></i>
-                            Required for private repositories. Leave empty for public repositories.
-                        </div>
-                    </div>
+                    {% with token_mode=repository.token_mode or 'none', custom_token=repository.github_token or '', token_help="Private repositories need a token with repository read access. Public repositories work without one." %}
+                    {% include '_token_fields.html' %}
+                    {% endwith %}
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">

@@ -22,15 +22,9 @@
                         </div>
                     </div>
                     
-                    <div class="mb-3">
-                        <label for="github_token" class="form-label">GitHub Token</label>
-                        <input type="password" class="form-control" id="github_token" name="github_token"
-                               placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-                        <div class="form-text">
-                            <i class="fas fa-info-circle"></i>
-                            Required for private repositories. Create a Personal Access Token in GitHub Settings.
-                        </div>
-                    </div>
+                    {% with token_mode='none', custom_token='', token_help="Private repositories need a token with repository read access. Public repositories work without one." %}
+                    {% include '_token_fields.html' %}
+                    {% endwith %}
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">

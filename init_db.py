@@ -30,12 +30,24 @@ if __name__ == '__main__':
                     conn.execute(text("UPDATE repository SET release_mode = 'none' WHERE release_mode IS NULL"))
                 print("Added release_mode column to repository table")
 
+            if 'token_mode' not in repo_columns:
+                with db.engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE repository ADD COLUMN token_mode VARCHAR(10) DEFAULT 'none'"))
+                    # Repositories that already have their own token keep using it
+                    conn.execute(text("UPDATE repository SET token_mode = CASE WHEN TRIM(COALESCE(github_token, '')) <> '' THEN 'custom' ELSE 'none' END"))
+                print("Added token_mode column to repository table")
+
             user_columns = {col['name'] for col in inspect(db.engine).get_columns('user')}
             if 'accent_color' not in user_columns:
                 with db.engine.begin() as conn:
                     conn.execute(text("ALTER TABLE \"user\" ADD COLUMN accent_color VARCHAR(20) DEFAULT 'purple'"))
                     conn.execute(text("UPDATE \"user\" SET accent_color = 'purple' WHERE accent_color IS NULL"))
                 print("Added accent_color column to user table")
+
+            if 'github_token' not in user_columns:
+                with db.engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE \"user\" ADD COLUMN github_token VARCHAR(200)"))
+                print("Added github_token column to user table")
 
             # Update existing users without theme to use dark theme
             from models import User

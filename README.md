@@ -48,7 +48,7 @@ A comprehensive web-based solution for backing up GitHub repositories with sched
 </p>
 
 - **Retention Policies**: Configurable backup retention (1-50 versions) with automatic cleanup
-- **Private Repository Support**: Works with GitHub Personal Access Tokens
+- **Private Repository Support**: Works with GitHub Personal Access Tokens, set globally or per repository
 - **Dashboard Overview**: Statistics cards showing repository count, active repos, completed and failed jobs
 - **Job Monitoring**: 
   - Real-time backup job status tracking (running, completed, failed)
@@ -124,7 +124,15 @@ For private repositories, you'll need a GitHub Personal Access Token:
 
 1. Go to GitHub Settings → Developer settings → Personal access tokens
 2. Generate a new token with `repo` scope for private repositories
-3. Add the token when configuring repositories in the web UI
+3. Save it as the global token under Settings in the web UI, or enter it on individual repositories
+
+Each repository has a GitHub Token option:
+
+- **None** (default): no token, for public repositories
+- **Global**: uses the global token from Settings
+- **Custom**: uses a token entered for that repository only
+
+A token also raises the GitHub API rate limit from 60 to 5000 requests per hour.
 
 ## Backup Formats
 

@@ -233,10 +233,13 @@ class BackupService:
         clone_url = repository.url
         
         # If it's a private repository and we have a token, modify the URL
-        if repository.github_token and repository.github_token.strip():
+        token = repository.effective_token
+        if repository.token_mode == 'global' and not token:
+            logger.warning(f"{repository.name} uses the global GitHub token, but none is saved in Settings; continuing without a token")
+        if token:
             if clone_url.startswith('https://github.com/'):
                 # Convert https://github.com/user/repo to https://token@github.com/user/repo
-                clone_url = clone_url.replace('https://github.com/', f'https://{repository.github_token}@github.com/')
+                clone_url = clone_url.replace('https://github.com/', f'https://{token}@github.com/')
         
         # Clean up any existing temp directories for this repository first
         self._cleanup_temp_directories(clone_dir.parent)
@@ -276,11 +279,15 @@ class BackupService:
             )
             
             if result.returncode != 0:
+                # Git can repeat the clone URL in its errors; keep the token out of logs and job history
+                stdout, stderr = result.stdout, result.stderr
+                if token:
+                    stdout, stderr = stdout.replace(token, '***'), stderr.replace(token, '***')
                 error_msg = f"Git clone failed with exit code {result.returncode}\n"
-                error_msg += f"stdout: {result.stdout}\n"
-                error_msg += f"stderr: {result.stderr}"
+                error_msg += f"stdout: {stdout}\n"
+                error_msg += f"stderr: {stderr}"
                 logger.error(error_msg)
-                raise Exception(f"Git clone failed: {result.stderr}")
+                raise Exception(f"Git clone failed: {stderr}")
             
             logger.info(f"Repository cloned successfully to: {clone_dir}")
             
@@ -347,7 +354,7 @@ class BackupService:
             raise Exception(f"Cannot back up releases: not a GitHub repository URL: {repository.url}")
         owner, repo_name = owner_repo
 
-        token = repository.github_token.strip() if repository.github_token else ''
+        token = repository.effective_token
         from github import Github
         g = Github(token, per_page=100) if token else Github(per_page=100)
         gh_repo = g.get_repo(f"{owner}/{repo_name}")
