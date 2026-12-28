@@ -9,7 +9,7 @@ from pathlib import Path
 # PyGithub and requests are imported inside the methods that use them, so the
 # idle web process doesn't keep these heavy modules (~30 MB) in memory.
 from models import db, BackupJob, RELEASE_MODES
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -349,7 +349,7 @@ class BackupService:
 
         token = repository.github_token.strip() if repository.github_token else ''
         from github import Github
-        g = Github(token) if token else Github()
+        g = Github(token, per_page=100) if token else Github(per_page=100)
         gh_repo = g.get_repo(f"{owner}/{repo_name}")
 
         # The API returns releases newest first; drafts are not published releases
@@ -369,8 +369,12 @@ class BackupService:
         logger.info(f"Downloading {len(releases)} release(s) for {repository.name} (mode: {release_mode})")
         releases_dir.mkdir(parents=True, exist_ok=True)
 
+        # Every file fetched through the API counts against the rate limit (only 60
+        # requests/hour without a token). Public files are therefore downloaded from
+        # their regular github.com URLs; private ones are only reachable via the API.
+        use_api = gh_repo.private
         base_headers = {'User-Agent': 'GithubBackup-docker'}
-        if token:
+        if use_api and token:
             base_headers['Authorization'] = f'token {token}'
 
         for release in releases:
@@ -379,17 +383,23 @@ class BackupService:
             release_dir.mkdir(parents=True, exist_ok=True)
 
             # Source code archive of the tagged commit
+            if use_api:
+                source_url = release.zipball_url
+            else:
+                source_url = f"{gh_repo.html_url}/archive/refs/tags/{quote(tag)}.zip"
             if release.zipball_url:
                 self._download_file(
-                    release.zipball_url,
+                    source_url,
                     release_dir / f"{self._safe_filename(repo_name)}-{self._safe_filename(tag)}-source.zip",
                     base_headers
                 )
 
             # Uploaded release assets (binaries, packages, etc.)
             asset_headers = dict(base_headers, Accept='application/octet-stream')
-            for asset in release.get_assets():
-                self._download_file(asset.url, release_dir / self._safe_filename(asset.name), asset_headers)
+            # release.assets is part of the release listing, so it needs no extra API request
+            for asset in release.assets:
+                asset_url = asset.url if use_api else asset.browser_download_url
+                self._download_file(asset_url, release_dir / self._safe_filename(asset.name), asset_headers)
 
             logger.info(f"Downloaded release {tag} for {repository.name}")
 
