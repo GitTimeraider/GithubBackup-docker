@@ -1,0 +1,41 @@
+{# GitHub token selector shared by the repository forms. Expects: token_mode, custom_token, token_help #}
+<div class="mb-3">
+    <label for="token_mode" class="form-label">GitHub Token</label>
+    <select class="form-select" id="token_mode" name="token_mode">
+        <option value="none" {% if token_mode == 'none' %}selected{% endif %}>None</option>
+        <option value="global" {% if token_mode == 'global' %}selected{% endif %}>Global (token from Settings)</option>
+        <option value="custom" {% if token_mode == 'custom' %}selected{% endif %}>Custom</option>
+    </select>
+    <div class="form-text">
+        <i class="fas fa-info-circle"></i>
+        {{ token_help }}
+    </div>
+    {% if not current_user.github_token %}
+    <div class="form-text text-warning" id="global-token-missing" style="display: none;">
+        <i class="fas fa-exclamation-triangle"></i>
+        No global token is saved yet. Add one in <a href="{{ url_for('user_settings') }}">Settings</a> first.
+    </div>
+    {% endif %}
+</div>
+
+<div class="mb-3" id="custom-token-field" style="display: none;">
+    <label for="github_token" class="form-label">Custom Token <span class="text-danger">*</span></label>
+    <input type="password" class="form-control" id="github_token" name="github_token"
+           value="{{ custom_token }}" autocomplete="new-password"
+           placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+</div>
+
+<script>
+(function() {
+    const mode = document.getElementById('token_mode');
+    const missing = document.getElementById('global-token-missing');
+    function update() {
+        const custom = mode.value === 'custom';
+        document.getElementById('custom-token-field').style.display = custom ? 'block' : 'none';
+        document.getElementById('github_token').required = custom;
+        if (missing) missing.style.display = mode.value === 'global' ? 'block' : 'none';
+    }
+    mode.addEventListener('change', update);
+    update();
+})();
+</script>

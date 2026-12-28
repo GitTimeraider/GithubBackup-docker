@@ -72,6 +72,28 @@
     </div>
     
     <div class="card mb-4">
+      <div class="card-header"><i class="fas fa-key"></i> Global GitHub Token</div>
+      <div class="card-body">
+        <form method="POST">
+          <div class="mb-3">
+            <label for="global_github_token" class="form-label">Personal Access Token</label>
+            <input type="password" class="form-control" id="global_github_token" name="global_github_token"
+                   autocomplete="new-password" required
+                   placeholder="{% if current_user.github_token %}Token saved - enter a new one to replace it{% else %}ghp_xxxxxxxxxxxxxxxxxxxx{% endif %}">
+            <div class="form-text">
+              Used by repositories that have their GitHub Token set to Global (currently {{ global_token_repos }}).
+            </div>
+          </div>
+          <button class="btn btn-primary w-100" type="submit" name="token_action" value="save">Save Global Token</button>
+          {% if current_user.github_token %}
+          <button class="btn btn-outline-danger w-100 mt-2" type="submit" name="token_action" value="remove" formnovalidate
+                  onclick="return confirm('Remove the global GitHub token? Repositories set to Global will continue without a token.')">Remove Global Token</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <div class="card mb-4">
       <div class="card-header"><i class="fas fa-user-cog"></i> Update Account</div>
       <div class="card-body">
         <form method="POST">

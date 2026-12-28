@@ -10,7 +10,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 import logging
 from backup_service import BackupService
-from models import db, User, Repository, BackupJob, PasswordResetCode, RELEASE_MODES, ACCENT_COLORS, DEFAULT_ACCENT
+from models import db, User, Repository, BackupJob, PasswordResetCode, RELEASE_MODES, TOKEN_MODES, ACCENT_COLORS, DEFAULT_ACCENT
 import atexit
 
 # Configure logging
@@ -329,6 +329,21 @@ def get_release_mode_from_form():
     release_mode = request.form.get('release_mode', 'none')
     return release_mode if release_mode in RELEASE_MODES else 'none'
 
+def get_token_settings_from_form():
+    """Read the token choice from the submitted form as (token_mode, custom_token, error)"""
+    token_mode = request.form.get('token_mode', 'none')
+    if token_mode not in TOKEN_MODES:
+        token_mode = 'none'
+    # A custom token is only kept while the repository actually uses it
+    custom_token = request.form.get('github_token', '').strip() if token_mode == 'custom' else ''
+
+    error = None
+    if token_mode == 'custom' and not custom_token:
+        error = 'Please enter a custom GitHub token or choose another token option'
+    elif token_mode == 'global' and not current_user.github_token:
+        error = 'No global GitHub token is saved yet. Add one in Settings first'
+    return token_mode, custom_token, error
+
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
@@ -382,6 +397,23 @@ def user_settings():
             db.session.commit()
             return redirect(url_for('user_settings'))
         
+        # Handle global GitHub token
+        token_action = request.form.get('token_action')
+        if token_action == 'save':
+            new_token = request.form.get('global_github_token', '').strip()
+            if new_token:
+                current_user.github_token = new_token
+                db.session.commit()
+                flash('Global GitHub token saved', 'success')
+            else:
+                flash('Please enter a GitHub token', 'error')
+            return redirect(url_for('user_settings'))
+        if token_action == 'remove':
+            current_user.github_token = None
+            db.session.commit()
+            flash('Global GitHub token removed', 'success')
+            return redirect(url_for('user_settings'))
+
         # Handle account changes
         new_username = request.form.get('username', '').strip()
         current_password = request.form.get('current_password', '')
@@ -410,7 +442,8 @@ def user_settings():
         db.session.commit()
         return redirect(url_for('user_settings'))
 
-    return render_template('settings.html')
+    global_token_repos = Repository.query.filter_by(user_id=current_user.id, token_mode='global').count()
+    return render_template('settings.html', global_token_repos=global_token_repos)
 
 import secrets
 
@@ -500,7 +533,10 @@ def repositories():
 def add_repository():
     if request.method == 'POST':
         repo_url = request.form['repo_url']
-        github_token = request.form.get('github_token', '')
+        token_mode, github_token, token_error = get_token_settings_from_form()
+        if token_error:
+            flash(token_error, 'error')
+            return render_template('add_repository.html')
         backup_format = request.form['backup_format']
         schedule_type = request.form['schedule_type']
         retention_count = int(request.form['retention_count'])
@@ -550,6 +586,7 @@ def add_repository():
             user_id=current_user.id,
             name=repo_name,
             url=repo_url,
+            token_mode=token_mode,
             github_token=github_token,
             backup_format=backup_format,
             schedule_type=schedule_type,
@@ -579,7 +616,8 @@ def add_repositories_by_username():
     """Add all repositories from a GitHub user"""
     if request.method == 'POST':
         github_username = request.form.get('github_username', '').strip()
-        github_token = request.form.get('github_token', '').strip()
+        token_mode, custom_token, token_error = get_token_settings_from_form()
+        github_token = current_user.github_token if token_mode == 'global' else custom_token
         backup_format = request.form.get('backup_format', 'folder')
         schedule_type = request.form.get('schedule_type', 'daily')
         retention_count = int(request.form.get('retention_count', 5))
@@ -587,6 +625,10 @@ def add_repositories_by_username():
 
         if not github_username:
             flash('Please provide a GitHub username', 'error')
+            return render_template('add_by_username.html')
+
+        if token_error:
+            flash(token_error, 'error')
             return render_template('add_by_username.html')
         
         try:
@@ -646,12 +688,18 @@ def add_repositories_by_username():
                         skipped_count += 1
                         continue
                     
+                    # Only store a custom token on private repositories
+                    repo_token_mode = token_mode
+                    if token_mode == 'custom' and not repo.private:
+                        repo_token_mode = 'none'
+
                     # Create new repository record
                     new_repo = Repository(
                         user_id=current_user.id,
                         name=repo_name,
                         url=repo_url,
-                        github_token=github_token if repo.private else '',  # Only store token for private repos
+                        token_mode=repo_token_mode,
+                        github_token=custom_token if repo_token_mode == 'custom' else '',
                         backup_format=backup_format,
                         schedule_type=schedule_type,
                         retention_count=retention_count,
@@ -729,7 +777,12 @@ def edit_repository(repo_id):
     repository = Repository.query.filter_by(id=repo_id, user_id=current_user.id).first_or_404()
     
     if request.method == 'POST':
-        repository.github_token = request.form.get('github_token', '')
+        token_mode, github_token, token_error = get_token_settings_from_form()
+        if token_error:
+            flash(token_error, 'error')
+            return render_template('edit_repository.html', repository=repository)
+        repository.token_mode = token_mode
+        repository.github_token = github_token
         repository.backup_format = request.form['backup_format']
         repository.schedule_type = request.form['schedule_type']
         repository.retention_count = int(request.form['retention_count'])
