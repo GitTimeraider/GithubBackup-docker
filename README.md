@@ -11,6 +11,11 @@ __________________________________
 <details>
   <summary>Open for sort of CHANGELOGS?</summary>
 
+**V1.04 - Global github token etc.**  
+Added the option to set a global github api token
+Adjusted token UI in repository to be able to set to None, Global token or a custom one
+Adjusted downloading of releases to make use of normal download methods instead of the API so it doesnt hit the api limits (especially when token is set to None)
+
 **V1.03 - Releases and sorting**  
 Added the option to backup releases (meaning all files in an release). Options are None, latest release, last 5 releases or all releases
 Added simplistic search in the repositories tab
